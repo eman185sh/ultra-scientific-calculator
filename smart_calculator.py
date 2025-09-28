@@ -92,8 +92,29 @@ def memory_recall():
     expression_display.config(text=str(memory_value))
 
 def _safe_eval(expr):
-    expr = re.sub(r'(\b(?:sin|cos|tan|sinh|cosh|tanh|log|log10|sqrt|exp|deg|rad))(\d+)', r'\1(\2)', expr)
+    # قائمة بأسماء الدوال التي يجب وضع علامة '*' قبلها إذا سبقها رقم أو قوس مغلق
+    funcs_list = r'(sin|cos|tan|sinh|cosh|tanh|log|log10|sqrt|exp|deg|rad|Root|pi|e)'
+
+    # 1. Replace function names followed by a number with function(number)
+    expr = re.sub(r'(\b' + funcs_list + r')(\d+)', r'\1(\2)', expr)
+    
+    # 2. Implicit multiplication: Number or ')' immediately followed by a function, 'pi', 'e' or '('
+    # A. Digit/Decimal followed by a function/constant (e.g., 213sin, 5pi)
+    expr = re.sub(r'(\d|\.)\s*(\b' + funcs_list + r')', r'\1*\2', expr)
+    # B. Digit/Decimal followed by an opening parenthesis (e.g., 5(2+3))
+    expr = re.sub(r'(\d|\.)\s*(\()', r'\1*\2', expr)
+    # C. Closing parenthesis followed by a Digit/Decimal (e.g., (2+3)4)
+    expr = re.sub(r'(\))\s*(\d|\.)', r'\1*\2', expr)
+    # D. Closing parenthesis followed by a function/constant (e.g., (2+3)sin(4))
+    expr = re.sub(r'(\))\s*(\b' + funcs_list + r')', r'\1*\2', expr)
+    # E. Closing parenthesis followed by an opening parenthesis (e.g., (2+3)(4-1))
+    expr = re.sub(r'(\))\s*(\()', r'\1*\2', expr)
+    
+    # Replace Root with sqrt to handle the Root button before evaluation
+    expr = expr.replace("Root", "sqrt")
+
     expr = expr.replace("^", "**")
+    
     allowed = {
         "pi": math.pi,
         "e": math.e,
@@ -194,6 +215,7 @@ def calculate():
 def keyboard_input(event):
     key = event.keysym
     text = event.char
+    
     if text in '0123456789.+-*/%()^':
         start_new_or_continue(text)
         return 'break'
@@ -209,6 +231,7 @@ def keyboard_input(event):
     elif text.lower() == 'm':
         memory_recall()
         return 'break'
+    
     if len(text) == 1 and text.isprintable():
         return 'break'
 
